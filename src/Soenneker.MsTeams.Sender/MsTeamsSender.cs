@@ -12,7 +12,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -46,10 +45,11 @@ public sealed class MsTeamsSender : IMsTeamsSender
 
         string webhookUrl = _webhookUrlByChannel.GetOrAdd(channel, static (ch, config) => ResolveWebhookUrl(ch, config), _configuration);
 
-        string jsonContent = JsonUtil.Serialize(card, MsTeamsJsonContext.Default.MsTeamsCard);
+        byte[] jsonContent = JsonUtil.SerializeToUtf8Bytes(card, MsTeamsJsonContext.Default.MsTeamsCard);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, webhookUrl);
-        request.Content = new StringContent(jsonContent, Encoding.UTF8, "application/json");
+        request.Content = new ByteArrayContent(jsonContent);
+        request.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=utf-8");
 
         HttpClient client = await _httpClientCache.Get(nameof(MsTeamsSender), cancellationToken: cancellationToken)
                                                   .NoSync();
