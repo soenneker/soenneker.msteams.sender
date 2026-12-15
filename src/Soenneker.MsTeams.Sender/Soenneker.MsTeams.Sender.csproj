@@ -50,6 +50,6 @@
         <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.924" />
         <PackageReference Include="Soenneker.Messages.MsTeams" Version="11.0.497" />
         <PackageReference Include="Soenneker.Utils.HttpClientCache" Version="11.0.2218" />
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2864" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2865" />
     </ItemGroup>
 </Project>
