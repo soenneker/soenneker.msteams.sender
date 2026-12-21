@@ -23,7 +23,7 @@ public sealed class MsTeamsSender : IMsTeamsSender
     private readonly IConfiguration _configuration;
     private readonly IHttpClientCache _httpClientCache;
 
-    private readonly ConcurrentDictionary<string, Uri> _webhookUrlByChannel = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Uri> _webhookUrlByChannel = new(4, 7, StringComparer.Ordinal);
 
     public MsTeamsSender(IConfiguration configuration, ILogger<MsTeamsSender> logger, IHttpClientCache httpClientCache)
     {
