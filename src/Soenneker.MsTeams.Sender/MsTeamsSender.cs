@@ -23,7 +23,7 @@ public sealed class MsTeamsSender : IMsTeamsSender
     private readonly IConfiguration _configuration;
     private readonly IHttpClientCache _httpClientCache;
 
-    private readonly ConcurrentDictionary<string, string> _webhookUrlByChannel = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Uri> _webhookUrlByChannel = new(StringComparer.Ordinal);
 
     public MsTeamsSender(IConfiguration configuration, ILogger<MsTeamsSender> logger, IHttpClientCache httpClientCache)
     {
@@ -37,13 +37,14 @@ public sealed class MsTeamsSender : IMsTeamsSender
 
     public async Task<bool> SendCard(MsTeamsCard card, string channel, CancellationToken cancellationToken = default)
     {
-        if (!_configuration.GetValue<bool>("MsTeams:Enabled"))
+        if (!ReadFlag("MsTeams:Enabled"))
         {
-            _logger.LogWarning("MS Teams has been disabled, skipping message for channel {channel}", channel);
+            if (_logger.IsEnabled(LogLevel.Warning))
+                _logger.LogWarning("MS Teams has been disabled, skipping message for channel {channel}", channel);
             return false;
         }
 
-        string webhookUrl = _webhookUrlByChannel.GetOrAdd(channel, static (ch, config) => ResolveWebhookUrl(ch, config), _configuration);
+        Uri webhookUrl = _webhookUrlByChannel.GetOrAdd(channel, static (ch, config) => ResolveWebhookUrl(ch, config), _configuration);
 
         byte[] jsonContent = JsonUtil.SerializeToUtf8Bytes(card, MsTeamsJsonContext.Default.MsTeamsCard);
 
@@ -71,11 +72,12 @@ public sealed class MsTeamsSender : IMsTeamsSender
             return false;
         }
 
-        _logger.LogError("MS Teams notification failed with status code {StatusCode}", response.StatusCode);
+        if (_logger.IsEnabled(LogLevel.Error))
+            _logger.LogError("MS Teams notification failed with status code {StatusCode}", response.StatusCode);
         return false;
     }
 
-    private static string ResolveWebhookUrl(string channel, IConfiguration configuration)
+    private static Uri ResolveWebhookUrl(string channel, IConfiguration configuration)
     {
         if (channel.Contains(':', StringComparison.Ordinal))
             throw new InvalidOperationException("MS Teams channel names cannot contain configuration path separators.");
@@ -85,6 +87,16 @@ public sealed class MsTeamsSender : IMsTeamsSender
         if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException($"The MS Teams webhook configured for channel '{channel}' must be an absolute HTTPS URL.");
 
-        return uri.AbsoluteUri;
+        return uri;
+    }
+
+    private bool ReadFlag(string key)
+    {
+        string? value = _configuration[key];
+        if (value is null)
+            return false;
+
+        // Preserve the configuration binder's diagnostics for malformed values.
+        return bool.TryParse(value, out bool flag) ? flag : _configuration.GetValue<bool>(key);
     }
 }
